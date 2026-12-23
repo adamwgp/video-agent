@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">
+<title>K07</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#101518;color:#edece8;font:17px/1.65 system-ui,sans-serif}
+main{width:min(94vw,1040px);margin:5vh auto} header{display:flex;align-items:center;justify-content:space-between;letter-spacing:.12em;color:#a7b8bc;font-size:14px} b{color:#f4cf91;font-size:22px}
+video{width:100%;max-height:72vh;background:#000;display:block;margin:20px auto;aspect-ratio:2/1;pointer-events:none}
+[hidden]{display:none!important}button{font:inherit;background:#f4cf91;color:#14191b;border:0;border-radius:7px;padding:10px 24px;cursor:pointer}button:disabled{opacity:.45}
+section,form{max-width:670px;margin:8vh auto}label{display:block;margin:18px 0}textarea{font:inherit;display:block;width:100%;min-height:75px;color:#fff;border:1px solid #5b676e;background:#1a242a;border-radius:6px;padding:8px}small,p{color:#bdc9cd}input{accent-color:#ffe0a6}#notice{max-width:670px;margin:auto}
+</style>
+<main><header><b>K07</b><span>本地放映</span></header>
+<section id="intro"><h1>请独自看一遍</h1><p>静音，正常速度。播放结束后再作答。请保持页面在前台，按自己的理解回答。</p>
+<label><input type="checkbox" id="fresh"> 我没有看过这段影片，也不知道剧情或预设答案，未参与制作。</label>
+<button id="go" disabled>开始播放</button></section>
+<video hidden playsinline muted preload="auto" disablepictureinpicture disableremoteplayback src="data:video/mp4;base64,@@DATA@@"></video>
+<form hidden autocomplete="off"><h2>你看到了什么？</h2><small>不确定可以直接写“不确定”。答案只保存在你下载的文件中。</small>
+<label>发生了什么？<textarea required name="event"></textarea></label>
+<label>角色想做什么？<textarea required name="goal"></textarea></label>
+<label>哪个看得见的动作支持你的判断？<textarea required name="action"></textarea></label>
+<label>如果有看不清的地方，大约在什么时候？（可选）<textarea name="when"></textarea></label>
+<button>保存首次回答到本机</button></form>
+<p id="notice" role="status"></p></main>
+<script>
+const el=id=>document.getElementById(id),v=document.querySelector('video'),form=document.querySelector('form')
+let state='ready',start,record
+el('fresh').onchange=()=>el('go').disabled=!el('fresh').checked
+function stop(){
+ if(state!=='playing')return
+ state='interrupted';v.pause();v.hidden=true
+ el('notice').textContent='播放中断，不能计为完整首看。请告知放映人。'
+}
+el('go').onclick=async()=>{
+ if(!el('fresh').checked||state!=='ready')return
+ state='playing';el('intro').hidden=true;v.hidden=false;v.muted=true;v.playbackRate=1
+ try{await v.play()}catch{stop()}
+}
+v.onplaying=()=>{start??=performance.now()}
+v.onseeking=stop;v.onerror=stop;v.onratechange=()=>{if(v.playbackRate!==1)stop()}
+v.onpause=()=>{if(!v.ended)stop()}
+document.onvisibilitychange=()=>{if(document.hidden)stop()}
+v.onended=()=>{
+ if(state!=='playing'||!start||v.playbackRate!==1||!v.muted)return stop()
+ state='answered-next';v.hidden=true;form.hidden=false
+ record={clip:'K07',sha256:'@@HASH@@',self_reported_first_view:true,player_ended:true,rate:v.playbackRate,
+ muted:v.muted,duration:v.duration,elapsed:(performance.now()-start)/1000,dropped:v.getVideoPlaybackQuality?.().droppedVideoFrames??null,
+ ended_at:new Date().toISOString(),status:'unverified'}
+}
+form.onsubmit=e=>{
+ e.preventDefault()
+ if(!record)return
+ if(!record.answers){
+  const values=Object.fromEntries(new FormData(form))
+  if(['event','goal','action'].some(k=>!values[k].trim())){el('notice').textContent='请填写前三项。';return}
+  record.answers=values;record.saved_at=new Date().toISOString()
+  form.querySelectorAll('textarea').forEach(a=>a.readOnly=true)
+ }
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}))
+ link.download='K07-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+ form.querySelector('button').textContent='再次下载同一份回答'
+ el('notice').textContent='已请求下载，请确认文件已保存在本机。'
+}
+</script></html>
